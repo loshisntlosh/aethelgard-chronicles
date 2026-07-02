@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aethelgard Chronicles - RPG Canvas</title>
+    <script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js"></script>
+    <style>
+        body {
+            background-color: #0b0b0f;
+            color: #e2e8f0;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .game-container {
+            background: linear-gradient(145deg, #13131a, #1c1c24);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.8), inset 0 1px 2px rgba(255,255,255,0.1);
+            width: 100%;
+            max-width: 1100px;
+            box-sizing: border-box;
+            border: 1px solid #2d2d3d;
+        }
+        h1 { text-align: center; color: #ffb703; font-size: 2.5em; margin-top: 0; letter-spacing: 3px; text-shadow: 0 4px 10px rgba(255,183,3,0.3); font-weight: 900; }
+        h2, h3 { text-align: center; color: #fb8500; margin-top: 0; letter-spacing: 1px; }
+        .hidden { display: none !important; }
+        
+        input[type="text"] {
+            width: 100%; padding: 14px; margin: 15px 0; border: 2px solid #2d2d3d;
+            border-radius: 8px; background-color: #0b0b0f; color: white; box-sizing: border-box;
+            font-size: 1em; transition: border-color 0.2s;
+        }
+        input[type="text"]:focus { border-color: #ffb703; outline: none; }
+        
+        .btn {
+            background: linear-gradient(135deg, #fb8500, #ffb703); color: #0b0b0f; border: none; padding: 14px 28px;
+            border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 1em; transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(251,133,0,0.3);
+        }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(251,133,0,0.5); }
+        .btn:disabled { background: #333; color: #777; cursor: not-allowed; transform: none; box-shadow: none; }
+        .btn-spell { background: linear-gradient(135deg, #2196f3, #00bcd4); color: white; width: 48%; margin: 1%; box-shadow: 0 4px 10px rgba(33,150,243,0.3); }
+        .btn-pass { background: linear-gradient(135deg, #e63946, #b7094c); color: white; width: 98%; margin: 1%; box-shadow: 0 4px 10px rgba(230,57,70,0.3); }
+
+        .lobby-hero {
+            background: radial-gradient(circle, #1e1e2f 0%, #0f0f15 100%);
+            padding: 40px; border-radius: 12px; border: 1px solid #333; margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .grid-classes { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 20px; }
+        .btn-class { background-color: #1c1c24; border: 2px solid #2d2d3d; text-align: left; color: white; padding: 20px; border-radius: 12px; cursor: pointer; transition: all 0.2s; }
+        .btn-class:hover { border-color: #ffb703; background-color: #252533; transform: scale(1.02); }
+
+        .overworld-layout { display: flex; gap: 25px; margin-top: 15px; }
+        .side-panel { flex: 1.2; background: #1c1c24; padding: 20px; border-radius: 12px; border: 1px solid #2d2d3d; display: flex; flex-direction: column; gap: 15px; }
+        .main-panel { flex: 1.8; display: flex; flex-direction: column; align-items: center; }
+        
+        .map-selector { display: flex; gap: 8px; width: 100%; margin-bottom: 15px; justify-content: center; flex-wrap: wrap; }
+        .btn-map { background: #252533; color: #a0aec0; border: 1px solid #3d3d5c; padding: 8px 16px; font-size: 0.9em; border-radius: 6px; cursor: pointer; transition: all 0.2s; }
+        .btn-map.locked { background: #101015; color: #4a5568; border-color: #222; cursor: not-allowed; }
+        .btn-map.active { background: #ffb703; color: #0b0b0f; font-weight: bold; border-color: #ffb703; box-shadow: 0 0 12px rgba(255,183,3,0.4); }
+
+        #overworld-canvas {
+            border: 4px solid #2d2d3d; border-radius: 12px;
+            background-color: #0b0b0f; box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+        }
+
+        .stat-row { display: flex; justify-content: space-between; align-items: center; background: #0b0b0f; padding: 6px 10px; border-radius: 6px; font-size: 0.95em; border: 1px solid #2d2d3d; }
+        .btn-add-stat { background: #4caf50; color: white; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; padding: 4px 10px; }
+        .btn-add-stat:disabled { background: #222; color: #555; cursor: not-allowed; }
+
+        .eq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .eq-slot { background: #0b0b0f; border: 1px dashed #4a5568; padding: 8px; border-radius: 6px; text-align: center; font-size: 0.8em; cursor: pointer; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; color: #a0aec0; }
+        .eq-slot:hover { background: #e6394611; border-color: #e63946; color: white; }
+        .set-bonus-badge { background: linear-gradient(135deg, #8338ec, #3a86ff); color: white; padding: 6px; text-align: center; font-size: 0.8em; font-weight: bold; border-radius: 6px; display: none; margin-top: 5px; }
+
+        .inv-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: #0b0b0f; padding: 10px; border-radius: 8px; border: 1px solid #2d2d3d; }
+        .inv-slot { background: #1c1c24; border: 1px solid #2d2d3d; aspect-ratio: 1; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 1.4em; cursor: pointer; transition: all 0.2s; }
+        .inv-slot:hover { border-color: #ffb703; background: #252533; transform: scale(1.05); }
+
+        .turn-indicator { text-align: center; font-size: 1.3em; font-weight: bold; padding: 12px; border-radius: 8px; margin-bottom: 20px; letter-spacing: 1px; }
+        .my-turn { background: linear-gradient(135deg, #4caf50, #2e7d32); color: white; box-shadow: 0 4px 15px rgba(76,175,80,0.3); }
+        .enemy-turn { background: linear-gradient(135deg, #4a5568, #2d3748); color: #cbd5e0; }
+        .fighters { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+        .fighter-card { background: #1c1c24; padding: 20px; border-radius: 12px; border-left: 6px solid #2196f3; border: 1px solid #2d2d3d; border-left: 6px solid #2196f3; }
+        .fighter-card.enemy { border-left-color: #e63946; }
+        .bar-container { background: #0b0b0f; height: 16px; border-radius: 8px; overflow: hidden; margin-top: 8px; border: 1px solid #2d2d3d; }
+        .bar-hp { background: linear-gradient(90deg, #ff4d4d, #ff7675); height: 100%; width: 100%; transition: width 0.3s; }
+        .bar-xp { background: linear-gradient(90deg, #00f2fe, #4facfe); height: 8px; border-radius: 4px; width: 0%; transition: width 0.4s; }
+        .pa-badge { background: #3f51b5; color: white; padding: 4px 8px; border-radius: 4px; font-size: 0.9em; font-weight: bold; }
+        .log-box { background: #0b0b0f; border: 1px solid #2d2d3d; height: 130px; overflow-y: auto; padding: 12px; border-radius: 8px; font-family: 'Courier New', monospace; font-size: 0.9em; margin-bottom: 20px; }
+        .log-p1 { color: #4caf50; font-weight: bold; } .log-p2 { color: #ff4d4d; } .log-sys { color: #ffb703; }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <!-- PANTALLA PRINCIPAL MEJORADA -->
+    <div id="screen-lobby">
+        <div class="lobby-hero">
+            <h1>AETHELGARD CHRONICLES</h1>
+            <p style="color: #a0aec0; font-size: 1.1em; margin-bottom: 30px;">Explora tierras místicas, equipa reliquias rúnicas y domina el combate estratégico por turnos.</p>
+            <button class="btn" style="width:80%; max-width: 400px; font-size:1.2em; padding:18px;" onclick="startSinglePlayer()">🎮 AVENTURA EN SOLITARIO</button>
+        </div>
+        <div style="background: #1c1c24; padding: 15px; border-radius: 10px; text-align: center; font-size:0.95em; border: 1px solid #2d2d3d;">
+            Tu Nodo de Red: <span id="my-id" style="color:#00ffcc; font-weight:bold;">Estableciendo...</span>
+        </div>
+        <input type="text" id="peer-id" placeholder="Insertar clave de nodo rival para conectarse online">
+        <button class="btn" style="width:100%; background: linear-gradient(135deg, #2196f3, #00f2fe);" onclick="connectToPeer()">⚔️ VINCULARSE ONLINE</button>
+    </div>
+
+    <!-- SELECCIÓN DE CLASE -->
+    <div id="screen-class" class="hidden">
+        <h2>Moldea tu Destino</h2>
+        <input type="text" id="player-name" value="Aethelstan" placeholder="Nombre de tu héroe">
+        <div class="grid-classes">
+            <button class="btn-class" onclick="selectClass('Vanguardia Solar')">⚔️ <b>Vanguardia Solar</b><br><small style="color:#a0aec0;">Guerreros estelares capaces de infligir daño ígneo devastador.</small></button>
+            <button class="btn-class" onclick="selectClass('Cazador del Viento')">🏹 <b>Cazador del Viento</b><br><small style="color:#a0aec0;">Rastreadores letales especializados en ráfagas críticas.</small></button>
+            <button class="btn-class" onclick="selectClass('Tejedor de Almas')">🕊️ <b>Tejedor de Almas</b><br><small style="color:#a0aec0;">Sacerdotes místicos orientados al control vital y la regeneración.</small></button>
+            <button class="btn-class" onclick="selectClass('Sombra de Ébano')">🥷 <b>Sombra de Ébano</b><br><small style="color:#a0aec0;">Asesinos del vacío con una probabilidad crítica base superior.</small></button>
+        </div>
+    </div>
+
+    <!-- MUNDO EXPLORACIÓN -->
+    <div id="screen-overworld" class="hidden">
+        <div class="map-selector" id="map-tabs"></div>
+        
+        <div class="overworld-layout">
+            <div class="side-panel">
+                <div>
+                    <h3 id="panel-hero-name" style="margin:0; text-align:left; color:#fff; font-size: 1.2em;">Héroe</h3>
+                    <div style="font-size:0.85em; color:#ffb703; margin-top:3px;">Rango <span id="hero-lvl">1</span> (<span id="hero-xp-txt">0/100</span> XP)</div>
+                    <div class="bar-container" style="height:8px; margin-top:4px;"><div id="hero-xp-bar" class="bar-xp"></div></div>
+                </div>
+
+                <div>
+                    <b style="font-size:0.85em; color:#a0aec0;">PUNTOS DE ATRIBUTO: <span id="stat-points-counter" style="color:#00ffcc; font-weight:bold;">0</span></b>
+                    <div style="display:flex; flex-direction:column; gap:5px; margin-top:6px;">
+                        <div class="stat-row">
+                            <span>💪 Fuerza: <b id="stat-fuerza">0</b> <small style="color:#718096;">(+2 DMG)</small></span>
+                            <button class="btn-add-stat" id="add-fuerza" onclick="allocateStat('fuerza')">+</button>
+                        </div>
+                        <div class="stat-row">
+                            <span>❤️ Vitalidad: <b id="stat-vitalidad">0</b> <small style="color:#718096;">(+15 HP)</small></span>
+                            <button class="btn-add-stat" id="add-vitalidad" onclick="allocateStat('vitalidad')">+</button>
+                        </div>
+                        <div class="stat-row">
+                            <span>🍀 Suerte: <b id="stat-suerte">0</b> <small style="color:#718096;">(+0.5% CC)</small></span>
+                            <button class="btn-add-stat" id="add-suerte" onclick="allocateStat('suerte')">+</button>
+                        </div>
+                        <div class="stat-row" style="background: #0b0b0f; border-color: #ffb703;">
+                            <span style="color: #ffb703; font-weight: bold;">🎯 Golpe Crítico: <span id="total-crit-display">2.0</span>%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <b style="font-size:0.85em; color:#a0aec0;">EQUIPO DE COMBATE:</b>
+                    <div class="eq-grid" style="margin-top:6px;">
+                        <div class="eq-slot" id="eq-sombrero" onclick="unequipSlot('sombrero')">👑 Yelmo</div>
+                        <div class="eq-slot" id="eq-capa" onclick="unequipSlot('capa')">🧣 Hombreras</div>
+                        <div class="eq-slot" id="eq-amuleto" onclick="unequipSlot('amuleto')">📿 Reliquia</div>
+                        <div class="eq-slot" id="eq-anillo" onclick="unequipSlot('anillo')">💍 Sortija</div>
+                        <div class="eq-slot" id="eq-cinturon" onclick="unequipSlot('cinturon')">ベルト Tahalí</div>
+                        <div class="eq-slot" id="eq-botas" onclick="unequipSlot('botas')">🥾 Escarpines</div>
+                        <div class="eq-slot" id="eq-arma" onclick="unequipSlot('arma')">⚔️ Armamento</div>
+                        <div class="eq-slot" id="eq-escudo" onclick="unequipSlot('escudo')">🛡️ Blasón</div>
+                    </div>
+                    <div id="set-bonus-badge" class="set-bonus-badge"></div>
+                </div>
+
+                <div>
+                    <b style="font-size:0.85em; color:#a0aec0;">INVENTARIO RÚNICO:</b>
+                    <div class="inv-grid" id="inventory-container"></div>
+                </div>
+            </div>
+
+            <div class="main-panel">
+                <canvas id="overworld-canvas" width="550" height="400"></canvas>
+                <div style="margin-top:10px; font-size:0.9em; color:#a0aec0; text-align:center;">
+                    Usa las <b>Flechas Direccionales</b> para moverte e interceptar las amenazas.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- COMBATE -->
+    <div id="screen-battle" class="hidden">
+        <div id="turn-banner" class="turn-indicator enemy-turn">Iniciando encuentro...</div>
+        <div class="fighters">
+            <div class="fighter-card" id="card-me">
+                <b id="me-name">Héroe</b> <span id="me-class" style="font-size:0.85em; color:#ffb703;"></span>
+                <div>Estructura Vital: <span id="me-hp-text">100/100</span></div>
+                <div class="bar-container"><div id="me-hp-bar" class="bar-hp"></div></div>
+                <div style="margin-top:10px;"><span class="pa-badge">Puntos de Acción: <span id="me-pa">6</span></span></div>
+            </div>
+            <div class="fighter-card enemy" id="card-enemy">
+                <b id="enemy-name">Hostil</b> <span id="enemy-class" style="font-size:0.85em; color:#e63946;"></span>
+                <div>Estructura Vital: <span id="enemy-hp-text">100/100</span></div>
+                <div class="bar-container"><div id="enemy-hp-bar" class="bar-hp"></div></div>
+                <div style="margin-top:10px;"><span class="pa-badge" style="background:#e63946;">Puntos de Acción: <span id="enemy-pa">6</span></span></div>
+            </div>
+        </div>
+        <div class="log-box" id="log-box"></div>
+        <div id="battle-actions">
+            <button class="btn btn-spell" id="spell1" onclick="castSpell(1)">Técnica Primaria</button>
+            <button class="btn btn-spell" id="spell2" onclick="castSpell(2)">Técnica Especial</button>
+            <button class="btn btn-pass" onclick="sendPassTurn()">Ceder Iniciativa</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let peer = null, conn = null, isMultiplayer = false, isHost = false;
+    
+    let me = { 
+        nombre: "", clase: "", hpMax: 100, hp: 100, paMax: 6, pa: 6, dmg1: 12, dmg2: 25,
+        level: 1, xp: 0, xpNeeded: 100,
+        stats: { fuerza: 0, vitalidad: 0, suerte: 0 },
+        statPoints: 0,
+        inventory: [], 
+        equipment: { sombrero: null, capa: null, amuleto: null, anillo: null, cinturon: null, botas: null, arma: null, escudo: null } 
+    };
+    
+    let enemy = { nombre: "Hostil", clase: "", hpMax: 100, hp: 100, paMax: 6, pa: 6, isMonster: false, xpBaseReward: 0 };
+    let myTurn = false;
+
+    // Catálogo Completamente Original de Items Rúnicos
+    const itemsDB = [
+        // Set Forjasolar
+        { name: "Yelmo Forjasolar", type: "sombrero", set: "Forjasolar", hp: 16, dmg: 0, crit: 0.4, icon: "👑" },
+        { name: "Capa Forjasolar", type: "capa", set: "Forjasolar", hp: 14, dmg: 0, crit: 0, icon: "🧣" },
+        { name: "Dije Forjasolar", type: "amuleto", set: "Forjasolar", hp: 10, dmg: 2, icon: "📿" },
+        { name: "Aro Forjasolar", type: "anillo", set: "Forjasolar", hp: 8, dmg: 1, icon: "💍" },
+        { name: "Cinto Forjasolar", type: "cinturon", set: "Forjasolar", hp: 12, icon: "ベルト" },
+        { name: "Botas Forjasolar", type: "botas", set: "Forjasolar", hp: 10, dmg: 1, icon: "🥾" },
+        { name: "Espada Estelar", type: "arma", set: "Forjasolar", hp: 10, dmg: 6, crit: 0.8, icon: "⚔️" },
+        { name: "Muro Rúnico", type: "escudo", set: "Forjasolar", hp: 22, icon: "🛡️" },
+
+        // Set Cautiva-Vientos
+        { name: "Corona de Hojas", type: "sombrero", set: "Viento", hp: 6, dmg: 2, crit: 2.4, icon: "👒" },
+        { name: "Manto Ciclón", type: "capa", set: "Viento", hp: 4, dmg: 2, crit: 2.0, icon: "🧥" },
+        { name: "Talismán Égida", type: "amuleto", set: "Viento", hp: 6, dmg: 3, crit: 1.2, icon: "🥇" },
+        { name: "Gema Fugaz", type: "anillo", set: "Viento", hp: 4, dmg: 1, crit: 2.8, icon: "🪐" },
+        { name: "Correa Céfiro", type: "cinturon", set: "Viento", hp: 6, dmg: 2, crit: 1.5, icon: "🎗️" },
+        { name: "Botas de Brisa", type: "botas", set: "Viento", hp: 8, dmg: 1, crit: 1.8, icon: "👟" },
+        { name: "Arco Galerna", type: "arma", set: "Viento", hp: 0, dmg: 9, crit: 4.5, icon: "🏹" },
+        { name: "Reflector de Bruma", type: "escudo", set: "Viento", hp: 6, dmg: 2, crit: 1.0, icon: "🛡️" }
+    ];
+
+    // Mapas Dinámicos Reestructurados con Nombres e Identidades Propias
+    const mapsData = [
+        { name: "Claro del Origen (Nv.1)", minLvl: 1, bg: "#1e352f", tree: "#0f201b", monsterName: "Lanudo de Páramo", type: "lanudo", mLvl: 1, mHp: 48, mDmg: 8, mXp: 45, dropSet: "Forjasolar" },
+        { name: "Arboleda Susurrante (Nv.3)", minLvl: 3, bg: "#162e3b", tree: "#0b1a24", monsterName: "Silvano Corrupto", type: "silvano", mLvl: 4, mHp: 92, mDmg: 16, mXp: 110, dropSet: "Viento" },
+        { name: "Foso de la Desolación (Nv.6)", minLvl: 6, bg: "#3d2a25", tree: "#241814", monsterName: "Gromlok del Fango", type: "gromlok", mLvl: 7, mHp: 175, mDmg: 28, mXp: 240, dropSet: "Forjasolar" },
+        { name: "Marismas Sombrías (Nv.9)", minLvl: 9, bg: "#283020", tree: "#141a10", monsterName: "Zancudo de la Marisma", type: "zancudo", mLvl: 10, mHp: 280, mDmg: 44, mXp: 500, dropSet: "Viento" },
+        { name: "Sagrario del Vacío (Nv.12)", minLvl: 12, bg: "#2d1b33", tree: "#190e20", monsterName: "GUARDIÁN ANCESTRAL", type: "guardian", mLvl: 14, mHp: 550, mDmg: 68, mXp: 1300, dropSet: "Forjasolar" }
+    ];
+    let currentMapIndex = 0;
+
+    const canvas = document.getElementById('overworld-canvas');
+    const ctx = canvas.getContext('2d');
+    const TILE_SIZE = 32;
+    let localPlayerPos = { x: 3, y: 5 };
+    let controlsInitialized = false;
+    let monstersList = [];
+
+    // Clases del juego 100% Originales
+    const classesData = {
+        "Vanguardia Solar": { hp: 140, s1: "Filo Ígneo", s2: "Estallido Solar", c2: 5, d1: 16, d2: 30, color: "#e65c00" },
+        "Cazador del Viento": { hp: 105, s1: "Disparo Preciso", s2: "Lluvia de Flechas", c2: 6, d1: 14, d2: 38, color: "#2ecc71" },
+        "Tejedor de Almas": { hp: 120, s1: "Rizo Etéreo", s2: "Fluir Vital", c2: 4, d1: 12, d2: 24, color: "#9b59b6" },
+        "Sombra de Ébano": { hp: 110, s1: "Asalto Vacío", s2: "Sentencia Umbría", c2: 5, d1: 15, d2: 33, color: "#2c3e50" }
+    };
+
+    function initNetwork() {
+        peer = new Peer();
+        peer.on('open', id => document.getElementById('my-id').innerText = id);
+        peer.on('connection', connection => {
+            conn = connection; isMultiplayer = true; isHost = true;
+            goToClassSelection();
+        });
+    }
+
+    function startSinglePlayer() {
+        isMultiplayer = false; goToClassSelection();
+    }
+
+    function connectToPeer() {
+        const targetId = document.getElementById('peer-id').value.trim();
+        if(!targetId) return alert("Falta ID de Nodo");
+        conn = peer.connect(targetId);
+        isMultiplayer = true; isHost = false;
+        conn.on('open', () => goToClassSelection());
+    }
+
+    function goToClassSelection() {
+        document.getElementById('screen-lobby').classList.add('hidden');
+        document.getElementById('screen-class').classList.remove('hidden');
+    }
+
+    function selectClass(className) {
+        let nameInput = document.getElementById('player-name').value.trim();
+        me.nombre = nameInput ? nameInput : "Héroe";
+        me.clase = className;
+        
+        let c = classesData[className];
+        me.hpMax = c.hp; me.hp = c.hp;
+        me.dmg1 = c.d1; me.dmg2 = c.d2;
+        me.spell1Name = c.s1; me.spell2Name = c.s2;
+        me.spell2Cost = c.c2;
+
+        buildMapTabs();
+        changeMap(0);
+
+        document.getElementById('screen-class').classList.add('hidden');
+        document.getElementById('screen-overworld').classList.remove('hidden');
+        document.getElementById('panel-hero-name').innerText = `${me.nombre} (${me.clase})`;
+        
+        initOverworldControls();
+        updateInventoryUI();
+    }
+
+    function buildMapTabs() {
+        const container = document.getElementById('map-tabs');
+        container.innerHTML = "";
+        mapsData.forEach((map, idx) => {
+            let btn = document.createElement('button');
+            btn.className = "btn-map";
+            if(me.level < map.minLvl) {
+                btn.classList.add('locked');
+                btn.innerText = `🔒 Rango ${map.minLvl}`;
+            } else {
+                btn.innerText = map.name.split(' ')[0];
+            }
+            btn.onclick = () => { if(!isMultiplayer) changeMap(idx); };
+            btn.id = `map-btn-${idx}`;
+            container.appendChild(btn);
+        });
+    }
+
+    function changeMap(index) {
+        const data = mapsData[index];
+        if (me.level < data.minLvl) return;
+
+        currentMapIndex = index;
+        document.querySelectorAll('.btn-map').forEach(b => b.classList.remove('active'));
+        const activeBtn = document.getElementById(`map-btn-${index}`);
+        if(activeBtn) activeBtn.classList.add('active');
+
+        monstersList = [
+            { x: 5, y: 4, active: true, ...data },
+            { x: 11, y: 3, active: true, ...data },
+            { x: 8, y: 9, active: true, ...data }
+        ];
+        
+        localPlayerPos = { x: 2, y: 5 };
+        renderOverworld();
+    }
+
+    // MOTOR GRÁFICO MEJORADO (SOMBRAS, DEGRADADOS Y TEXTURAS RECONOCIBLES)
+    function renderOverworld() {
+        const currentMap = mapsData[currentMapIndex];
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        // Terreno texturizado con líneas de follaje/rocas suaves
+        ctx.fillStyle = currentMap.bg;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.strokeStyle = "rgba(255,255,255,0.03)";
+        ctx.lineWidth = 1;
+        for(let l = 0; l < canvas.width; l += TILE_SIZE) {
+            ctx.beginPath(); ctx.moveTo(l, 0); ctx.lineTo(l, canvas.height); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0, l); ctx.lineTo(canvas.width, l); ctx.stroke();
+        }
+
+        const cols = Math.ceil(canvas.width / TILE_SIZE);
+        const rows = Math.ceil(canvas.height / TILE_SIZE);
+        
+        // Bordes decorativos con árboles tridimensionales estilizados
+        for (let i = 0; i < cols; i++) {
+            for (let j = 0; j < rows; j++) {
+                if (i === 0 || i === cols - 1 || j === 0 || j === rows - 1) {
+                    ctx.save();
+                    ctx.shadowColor = "rgba(0,0,0,0.5)";
+                    ctx.shadowBlur = 6;
+                    ctx.shadowOffsetY = 4;
+                    
+                    let grdTree = ctx.createRadialGradient(i*TILE_SIZE+16, j*TILE_SIZE+16, 2, i*TILE_SIZE+16, j*TILE_SIZE+16, 16);
+                    grdTree.addColorStop(0, currentMap.tree);
+                    grdTree.addColorStop(1, "#050a08");
+                    ctx.fillStyle = grdTree;
+                    
+                    ctx.beginPath();
+                    ctx.arc(i * TILE_SIZE + 16, j * TILE_SIZE + 16, 14, 0, Math.PI*2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+        }
+
+        // Monstruos
+        monstersList.forEach(m => {
+            if (m.active) {
+                drawMonsterSprite(m.type, m.x * TILE_SIZE, m.y * TILE_SIZE);
+                ctx.fillStyle = "#ffb703";
+                ctx.font = "bold 9px monospace";
+                ctx.fillText(`Nv.${m.mLvl}`, m.x * TILE_SIZE + 2, m.y * TILE_SIZE - 4);
+            }
+        });
+
+        // Jugador
+        drawPlayerSprite(localPlayerPos.x * TILE_SIZE, localPlayerPos.y * TILE_SIZE);
+    }
+
+    function drawPlayerSprite(x, y) {
+        ctx.save();
+        
+        // Sombra arrojada
+        ctx.shadowColor = "rgba(0,0,0,0.6)";
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetY = 6;
+        
+        // Capa base / Ropa
+        let mainColor = classesData[me.clase].color;
+        ctx.fillStyle = mainColor;
+        ctx.beginPath();
+        ctx.moveTo(x + 4, y + TILE_SIZE - 2);
+        ctx.lineTo(x + 16, y + 8);
+        ctx.lineTo(x + TILE_SIZE - 4, y + TILE_SIZE - 2);
+        ctx.fill();
+
+        // Cabeza estilizada
+        ctx.fillStyle = "#ffdbac";
+        ctx.beginPath();
+        ctx.arc(x + 16, y + 10, 6, 0, Math.PI*2);
+        ctx.fill();
+
+        // Detalles visuales según la identidad propia de las clases
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; // Desactivar sombra para detalles internos
+        if (me.clase === "Vanguardia Solar") {
+            ctx.fillStyle = "#ffdd59"; // Cresta de fuego solar
+            ctx.fillRect(x + 14, y + 1, 4, 5);
+        } else if (me.clase === "Cazador del Viento") {
+            ctx.strokeStyle = "#fff"; // Pluma de arco blanca
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(x+18, y+6); ctx.lineTo(x+24, y+1); ctx.stroke();
+        } else if (me.clase === "Tejedor de Almas") {
+            ctx.fillStyle = "rgba(155, 89, 182, 0.4)"; // Aura mística circular
+            ctx.beginPath(); ctx.arc(x+16, y+16, 14, 0, Math.PI*2); ctx.stroke();
+        } else if (me.clase === "Sombra de Ébano") {
+            ctx.fillStyle = "#1e272e"; // Máscara oscura ninja
+            ctx.fillRect(x + 11, y + 9, 10, 4);
+            ctx.fillStyle = "#00f2fe"; // Ojos neón
+            ctx.fillRect(x+13, y+10, 2, 2); ctx.fillRect(x+17, y+10, 2, 2);
+        }
+
+        // Borde dorado táctico exterior
+        ctx.strokeStyle = "rgba(255, 215, 0, 0.6)";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x + 1, x + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+        ctx.restore();
+    }
+
+    function drawMonsterSprite(type, x, y) {
+        ctx.save();
+        ctx.shadowColor = "rgba(0,0,0,0.5)";
+        ctx.shadowBlur = 6;
+        ctx.shadowOffsetY = 4;
+
+        if (type === "lanudo") {
+            // Criatura peluda pesada (Estructura circular esponjosa con degradados verdes/ocres)
+            let gd = ctx.createRadialGradient(x+16, y+16, 4, x+16, y+16, 14);
+            gd.addColorStop(0, "#e2e8f0"); gd.addColorStop(1, "#94a3b8");
+            ctx.fillStyle = gd;
+            ctx.beginPath();
+            ctx.arc(x+12, y+16, 8, 0, Math.PI*2);
+            ctx.arc(x+20, y+16, 8, 0, Math.PI*2);
+            ctx.arc(x+16, y+10, 9, 0, Math.PI*2);
+            ctx.fill();
+            // Cuernos asimétricos oscuros
+            ctx.fillStyle = "#334155";
+            ctx.fillRect(x+6, y+4, 4, 6); ctx.fillRect(x+22, y+4, 4, 6);
+        } 
+        else if (type === "silvano") {
+            // Golem de madera ancestral hostil
+            ctx.fillStyle = "#8c52ff";
+            ctx.fillRect(x+8, y+6, 16, 22);
+            ctx.fillStyle = "#2c3e50"; // Núcleo mágico flotante
+            ctx.beginPath(); ctx.arc(x+16, y+16, 4, 0, Math.PI*2); ctx.fill();
+        } 
+        else if (type === "gromlok") {
+            // Reptiloide del lodo robusto
+            ctx.fillStyle = "#3b7a57";
+            ctx.beginPath();
+            ctx.moveTo(x+4, y+24); ctx.lineTo(x+16, y+4); ctx.lineTo(x+28, y+24);
+            ctx.closePath(); ctx.fill();
+            ctx.fillStyle = "#ff3838"; // Ojos reptilianos divididos
+            ctx.fillRect(x+11, y+12, 2, 3); ctx.fillRect(x+19, y+12, 2, 3);
+        } 
+        else if (type === "zancudo") {
+            // Insecto biónico acechador
+            ctx.strokeStyle = "#00d2d3"; ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(x+6, y+26); ctx.lineTo(x+16, y+12); ctx.lineTo(x+26, y+26);
+            ctx.stroke();
+            ctx.fillStyle = "#54a0ff"; // Abdomen de energía flotante
+            ctx.beginPath(); ctx.arc(x+16, y+10, 6, 0, Math.PI*2); ctx.fill();
+        } 
+        else if (type === "guardian") {
+            // El Gran Boss Definitivo de Aethelgard
+            let gd = ctx.createLinearGradient(x, y, x+TILE_SIZE, y+TILE_SIZE);
+            gd.addColorStop(0, "#ff007f"); gd.addColorStop(1, "#7f00ff");
+            ctx.fillStyle = gd;
+            ctx.fillRect(x+2, y+6, TILE_SIZE-4, TILE_SIZE-10);
+            
+            // Corona flotante geométrica de energía maligna
+            ctx.fillStyle = "#ffd700";
+            ctx.beginPath();
+            ctx.moveTo(x+8, y+3); ctx.lineTo(x+16, y-3); ctx.lineTo(x+24, y+3);
+            ctx.fill();
+        }
+
+        ctx.restore();
+    }
+
+    function initOverworldControls() {
+        if (controlsInitialized) return;
+        window.addEventListener('keydown', (e) => {
+            if (!document.getElementById('screen-overworld').classList.contains('hidden')) {
+                let nextX = localPlayerPos.x;
+                let nextY = localPlayerPos.y;
+
+                if (e.key === 'ArrowUp') nextY--;
+                if (e.key === 'ArrowDown') nextY++;
+                if (e.key === 'ArrowLeft') nextX--;
+                if (e.key === 'ArrowRight') nextX++;
+
+                const cols = Math.ceil(canvas.width / TILE_SIZE);
+                const rows = Math.ceil(canvas.height / TILE_SIZE);
+
+                if (nextX > 0 && nextX < cols - 1 && nextY > 0 && nextY < rows - 1) {
+                    localPlayerPos.x = nextX;
+                    localPlayerPos.y = nextY;
+                    renderOverworld();
+                    checkCollisions();
+                }
+            }
+        });
+        canvas.addEventListener('click', moverPorClick);
+        canvas.addEventListener('touchstart',e=>{e.preventDefault();moverPorClick(e.touches[0]);},{passive:false});
+        controlsInitialized = true;
+    }
+
+    function moverPorClick(ev){const r=canvas.getBoundingClientRect();const tx=Math.floor((ev.clientX-r.left)/TILE_SIZE);const ty=Math.floor((ev.clientY-r.top)/TILE_SIZE);const cols=Math.ceil(canvas.width/TILE_SIZE),rows=Math.ceil(canvas.height/TILE_SIZE);if(tx<=0||tx>=cols-1||ty<=0||ty>=rows-1)return;localPlayerPos={x:tx,y:ty};renderOverworld();checkCollisions();}
+
+    function checkCollisions() {
+        monstersList.forEach((monster) => {
+            if (monster.active && localPlayerPos.x === monster.x && localPlayerPos.y === monster.y) {
+                monster.active = false; 
+                startBattleSystem(monster); 
+            }
+        });
+    }
+
+    function startBattleSystem(monsterData) {
+        document.getElementById('screen-overworld').classList.add('hidden');
+        document.getElementById('screen-battle').classList.remove('hidden');
+
+        enemy.nombre = monsterData.monsterName;
+        enemy.clase = `Rango ${monsterData.mLvl}`;
+        enemy.hpMax = monsterData.mHp;
+        enemy.hp = monsterData.mHp;
+        enemy.mDmg = monsterData.mDmg;
+        
+        // IMPLEMENTACIÓN DE LA VARIABILIDAD DE EXPERIENCIA (±15%)
+        let factorVariacion = 0.85 + (Math.random() * 0.30); // Multiplicador flotante entre 0.85 y 1.15
+        enemy.xpFinalReward = Math.round(monsterData.mXp * factorVariacion);
+
+        enemy.isMonster = true;
+        myTurn = true; 
+
+        document.getElementById('me-name').innerText = me.nombre;
+        document.getElementById('me-class').innerText = `(Rango ${me.level} ${me.clase})`;
+        document.getElementById('enemy-name').innerText = enemy.nombre;
+        document.getElementById('enemy-class').innerText = `(${enemy.clase})`;
+        
+        document.getElementById('spell1').innerText = `${me.spell1Name} (3 PA)`;
+        document.getElementById('spell2').innerText = `${me.spell2Name} (${me.spell2Cost} PA)`;
+
+        setTurn(myTurn);
+        updateUI();
+        log(`⚔️ Conflicto inminente contra un <b>${enemy.nombre}</b>.`, "sys");
+    }
+
+    function setTurn(myNewTurn) {
+        myTurn = myNewTurn;
+        let banner = document.getElementById('turn-banner');
+        let actionButtons = document.querySelectorAll('#battle-actions button');
+
+        if(myTurn) {
+            me.pa = me.paMax;
+            banner.innerText = "TU TURNO ACTIVO";
+            banner.className = "turn-indicator my-turn";
+            actionButtons.forEach(b => b.disabled = false);
+        } else {
+            banner.innerText = `Fase hostil de ${enemy.nombre}...`;
+            banner.className = "turn-indicator enemy-turn";
+            actionButtons.forEach(b => b.disabled = true);
+
+            if (enemy.isMonster && enemy.hp > 0) {
+                setTimeout(executeMonsterAI, 1000);
+            }
+        }
+        updateUI();
+    }
+
+    function executeMonsterAI() {
+        let damage = calcularDanio(enemy.mDmg);
+        let dmgFinal = (me.clase === "Vanguardia Solar") ? Math.max(3, damage - 4) : damage;
+        me.hp = Math.max(0, me.hp - dmgFinal);
+        log(`💥 <b>${enemy.nombre}</b> arremete causando <b>${dmgFinal} HP</b> de daño.`, "p2");
+        
+        updateUI();
+        if (!checkGameOver()) {
+            setTurn(true);
+        }
+    }
+
+    function calculateTotalBonus() {
+        let totalHp = me.stats.vitalidad * 15;
+        let totalDmg = me.stats.fuerza * 2;
+        let totalCrit = me.stats.suerte * 0.5;
+
+        // Bonificación de clase innata
+        if (me.clase === "Sombra de Ébano") {
+            totalCrit += 4.0; // Tasa de crítico pasiva incrementada por ser asesino
+        }
+
+        let setsEquipped = {};
+
+        for (let slot in me.equipment) {
+            let item = me.equipment[slot];
+            if (item) {
+                totalHp += item.hp || 0;
+                totalDmg += item.dmg || 0;
+                totalCrit += item.crit || 0;
+                setsEquipped[item.set] = (setsEquipped[item.set] || 0) + 1;
+            }
+        }
+
+        let activeSetBonusText = "";
+        for (let setName in setsEquipped) {
+            let count = setsEquipped[setName];
+            if (count >= 4 && count < 8) {
+                if (setName === "Forjasolar") { totalHp += 35; activeSetBonusText = "✨ Resonancia Forjasolar (+35 HP)"; }
+                if (setName === "Viento") { totalCrit += 6; activeSetBonusText = "✨ Resonancia Cautiva-Vientos (+6% CC)"; }
+            }
+            else if (count === 8) {
+                if (setName === "Forjasolar") { totalHp += 110; totalDmg += 12; activeSetBonusText = "👑 Forjasolar Absoluto (+110HP / +12DMG)"; }
+                if (setName === "Viento") { totalCrit += 16; totalDmg += 14; activeSetBonusText = "👑 Cautiva-Vientos Absoluto (+16% CC / +14DMG)"; }
+            }
+        }
+
+        return { hp: totalHp, dmg: totalDmg, crit: totalCrit, bonusText: activeSetBonusText };
+    }
+
+    function calcularDanio(base){const variacion=0.90+Math.random()*0.20;return Math.max(1,Math.round(base*variacion));}
+
+    function castSpell(num) {
+        if(!myTurn) return;
+
+        let bonus = calculateTotalBonus();
+        let finalCritChance = 2.0 + bonus.crit; // Probabilidad base balanceada del 2% + variables de suerte y equipo
+
+        if(num === 1) {
+            if(me.pa < 3) return log("❌ Energía/PA insuficiente.", "sys");
+            me.pa -= 3;
+            
+            let isCrit = (Math.random() * 100 < finalCritChance);
+            let dmgBase=calcularDanio(me.dmg1+bonus.dmg); if(isCrit) dmgBase*=2;
+
+            enemy.hp = Math.max(0, enemy.hp - dmgBase);
+            if(isCrit) {
+                log(`⚡ ¡IMPACTO CRÍTICO SEVERO! Ejecutas <i>${me.spell1Name}</i> drenando <b>${dmgBase} HP</b>.`, "p1");
+            } else {
+                log(`⚔️ Despliegas <i>${me.spell1Name}</i> impactando por <b>${dmgBase} HP</b>.`, "p1");
+            }
+        } 
+        else if(num === 2) {
+            if(me.pa < me.spell2Cost) return log("❌ Energía/PA insuficiente.", "sys");
+            me.pa -= me.spell2Cost;
+
+            let isCrit = (Math.random() * 100 < finalCritChance);
+
+            if(me.clase === "Tejedor de Almas") {
+                let healAmount=calcularDanio(me.dmg2 + (me.level * 4) + Math.floor(bonus.dmg / 2)); if(isCrit) healAmount=Math.round(healAmount*1.5);
+                let currentMax = me.hpMax + bonus.hp;
+                me.hp = Math.min(currentMax, me.hp + healAmount);
+                log(`🕊️ Canalizas <i>${me.spell2Name}</i> ${isCrit?'¡CRÍTICO! ':''}reparando tu tejido por <b>${healAmount} HP</b>.`, "p1");
+            } else {
+                let dmgBase=calcularDanio(me.dmg2+bonus.dmg); if(isCrit) dmgBase*=2;
+                enemy.hp = Math.max(0, enemy.hp - dmgBase);
+                log(`🔥 Desatas <i>${me.spell2Name}</i> ${isCrit?'¡SÚPER CRÍTICO! ':''}destruyendo <b>${dmgBase} HP</b> del rival.`, "p1");
+            }
+        }
+
+        updateUI();
+        checkGameOver();
+    }
+
+    function sendPassTurn() {
+        setTurn(false);
+    }
+
+    function updateUI() {
+        let bonus = calculateTotalBonus();
+        let currentMax = me.hpMax + bonus.hp;
+
+        document.getElementById('me-hp-text').innerText = `${me.hp}/${currentMax}`;
+        document.getElementById('me-hp-bar').style.width = `${(me.hp/currentMax)*100}%`;
+        document.getElementById('me-pa').innerText = me.pa;
+
+        document.getElementById('enemy-hp-text').innerText = `${enemy.hp}/${enemy.hpMax}`;
+        document.getElementById('enemy-hp-bar').style.width = `${(enemy.hp/enemy.hpMax)*100}%`;
+    }
+
+    function log(text, type) {
+        let box = document.getElementById('log-box');
+        box.innerHTML += `<div class="log-${type}">${text}</div>`;
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function checkGameOver() {
+        if(me.hp <= 0) {
+            log("💀 Tu energía vital se ha disipado por completo.", "sys");
+            document.getElementById('battle-actions').innerHTML = "<button class='btn' style='width:100%;' onclick='returnToOverworld(false)'>🌀 REGENERARSE EN EL CLARO</button>";
+            return true;
+        } else if(enemy.hp <= 0) {
+            // LOG DE RECOMPENSA VARIABLE AL FINALIZAR COMBATE
+            log(`🏆 ¡Amenaza neutralizada! Absorbes un remanente dinámico de <b>+${enemy.xpFinalReward} XP</b>.`, "sys");
+            
+            let dropMsg = "";
+            if(Math.random() < 0.65) {
+                let currentMap = mapsData[currentMapIndex];
+                let setPool = itemsDB.filter(item => item.set === currentMap.dropSet);
+                let randomItem = setPool[Math.floor(Math.random() * setPool.length)];
+                
+                if(randomItem) {
+                    me.inventory.push(randomItem);
+                    dropMsg = `<br>🎁 ¡Materializas una reliquia!: <b>${randomItem.icon} ${randomItem.name}</b>`;
+                    log(dropMsg, "sys");
+                }
+            }
+
+            document.getElementById('battle-actions').innerHTML = `<h3>¡VICTORIA CONCLUIDA!</h3> ${dropMsg} <br><br><button class='btn' style='width:100%;' onclick='returnToOverworld(true)'>🐾 RECOGER BOTÍN Y RETORNAR</button>`;
+            return true;
+        }
+        return false;
+    }
+
+    function returnToOverworld(earnedXp) {
+        document.getElementById('screen-battle').classList.add('hidden');
+        document.getElementById('screen-overworld').classList.remove('hidden');
+        
+        if (earnedXp) {
+            me.xp += enemy.xpFinalReward; // Aplica la experiencia mutada aleatoriamente
+            if (me.xp >= me.xpNeeded) {
+                me.level++;
+                me.xp -= me.xpNeeded;
+                me.xpNeeded = Math.floor(me.xpNeeded * 1.6);
+                me.statPoints += 3;
+                
+                alert(`🎉 ¡EVOLUCIÓN DE RANGO! Has alcanzado el Nivel ${me.level}.\nSe te han otorgado +3 Puntos de Atributo.`);
+                buildMapTabs();
+            }
+        }
+
+        let bonus = calculateTotalBonus();
+        me.hp = me.hpMax + bonus.hp;
+        
+        document.getElementById('battle-actions').innerHTML = `
+            <button class="btn btn-spell" id="spell1" onclick="castSpell(1)">Técnica Primaria</button>
+            <button class="btn btn-spell" id="spell2" onclick="castSpell(2)">Técnica Especial</button>
+            <button class="btn btn-pass" onclick="sendPassTurn()">Ceder Iniciativa</button>
+        `;
+        document.getElementById('log-box').innerHTML = "";
+
+        if (monstersList.filter(m => m.active).length === 0) {
+            changeMap(currentMapIndex);
+        }
+
+        updateSidePanelStats();
+        updateInventoryUI();
+        renderOverworld();
+    }
+
+    function allocateStat(statName) {
+        if (me.statPoints > 0) {
+            me.statPoints--;
+            me.stats[statName]++;
+            
+            let bonus = calculateTotalBonus();
+            me.hp = me.hpMax + bonus.hp; 
+
+            updateSidePanelStats();
+            updateInventoryUI();
+        }
+    }
+
+    function updateSidePanelStats() {
+        document.getElementById('hero-lvl').innerText = me.level;
+        document.getElementById('hero-xp-txt').innerText = `${me.xp}/${me.xpNeeded}`;
+        document.getElementById('hero-xp-bar').style.width = `${(me.xp / me.xpNeeded) * 100}%`;
+
+        document.getElementById('stat-points-counter').innerText = me.statPoints;
+        document.getElementById('stat-fuerza').innerText = me.stats.fuerza;
+        document.getElementById('stat-vitalidad').innerText = me.stats.vitalidad;
+        document.getElementById('stat-suerte').innerText = me.stats.suerte;
+
+        let bonus = calculateTotalBonus();
+        document.getElementById('total-crit-display').innerText = (2.0 + bonus.crit).toFixed(1);
+
+        let btns = document.querySelectorAll('.btn-add-stat');
+        btns.forEach(b => b.disabled = (me.statPoints === 0));
+
+        const slots = ['sombrero', 'capa', 'amuleto', 'anillo', 'cinturon', 'botas', 'arma', 'escudo'];
+        const slotIcons = { sombrero: "👑", capa: "🧣", amuleto: "📿", anillo: "💍", cinturon: "ベルト", botas: "🥾", arma: "⚔️", escudo: "🛡️" };
+        const slotNames = { sombrero: "Yelmo", capa: "Hombreras", amuleto: "Reliquia", anillo: "Sortija", cinturon: "Tahalí", botas: "Escarpines", arma: "Armamento", escudo: "Blasón" };
+
+        slots.forEach(slot => {
+            let item = me.equipment[slot];
+            let element = document.getElementById(`eq-${slot}`);
+            if (item) {
+                element.innerText = `${item.icon} ${item.name.split(' ')[0]}`;
+                element.style.background = "#fb850033";
+                element.style.borderColor = "#fb8500";
+                element.style.color = "#fff";
+            } else {
+                element.innerText = `${slotIcons[slot]} ${slotNames[slot]}`;
+                element.style.background = "#0b0b0f";
+                element.style.borderColor = "#2d2d3d";
+                element.style.color = "#a0aec0";
+            }
+        });
+
+        let setBadge = document.getElementById('set-bonus-badge');
+        if (bonus.bonusText) {
+            setBadge.innerText = bonus.bonusText;
+            setBadge.style.display = "block";
+        } else {
+            setBadge.style.display = "none";
+        }
+    }
+
+    function updateInventoryUI() {
+        const invContainer = document.getElementById('inventory-container');
+        invContainer.innerHTML = "";
+
+        for (let i = 0; i < 8; i++) {
+            let slot = document.createElement('div');
+            slot.className = "inv-slot";
+            
+            if (me.inventory[i]) {
+                let item = me.inventory[i];
+                slot.innerText = item.icon;
+                slot.title = `${item.name}\n` +
+                             `${item.hp ? '+'+item.hp+' Vida\n':''}` +
+                             `${item.dmg ? '+'+item.dmg+' Poder\n':''}` +
+                             `${item.crit ? '+'+item.crit+'% Crítico':''}`;
+                slot.onclick = () => equipItem(i);
+            }
+            invContainer.appendChild(slot);
+        }
+        updateSidePanelStats();
+    }
+
+    function equipItem(index) {
+        let item = me.inventory[index];
+        if(!item) return;
+
+        let currentEquipped = me.equipment[item.type];
+        me.equipment[item.type] = item;
+        
+        if (currentEquipped) {
+            me.inventory[index] = currentEquipped;
+        } else {
+            me.inventory.splice(index, 1);
+        }
+
+        let bonus = calculateTotalBonus();
+        me.hp = Math.min(me.hpMax + bonus.hp, me.hp);
+        updateInventoryUI();
+    }
+
+    function unequipSlot(type) {
+        if (me.equipment[type] && me.inventory.length < 8) {
+            me.inventory.push(me.equipment[type]);
+            me.equipment[type] = null;
+            updateInventoryUI();
+        }
+    }
+
+    window.onload = initNetwork;
+</script>
+</body>
+</html>
